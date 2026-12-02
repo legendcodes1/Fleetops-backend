@@ -15,7 +15,7 @@ using FleetOps.Testing;
 
 namespace FleetOps.Api.Tests;
 
-public sealed class SecurityApiTests(ApiSqlFixture fixture) : IClassFixture<ApiSqlFixture>, IAsyncLifetime
+public sealed partial class SecurityApiTests(ApiSqlFixture fixture) : IClassFixture<ApiSqlFixture>, IAsyncLifetime
 {
     private string connection = "";
     private SqlTestDatabase database = null!;

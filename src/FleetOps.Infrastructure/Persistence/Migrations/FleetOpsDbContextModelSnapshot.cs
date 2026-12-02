@@ -116,6 +116,85 @@ namespace FleetOps.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FleetOps.Domain.Entities.EquipmentAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Metric")
+                        .HasColumnType("int");
+
+                    b.Property<double>("ObservedValue")
+                        .HasColumnType("float");
+
+                    b.Property<Guid>("ReadingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<double>("Threshold")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReadingId", "Metric")
+                        .IsUnique();
+
+                    b.HasIndex("RecordedAt", "Id")
+                        .IsDescending(true, false);
+
+                    b.HasIndex("AssetId", "RecordedAt", "Id")
+                        .IsDescending(false, true, false);
+
+                    b.ToTable("EquipmentAlerts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EquipmentAlerts_Metric", "[Metric] IN (0,1)");
+
+                            t.HasCheckConstraint("CK_EquipmentAlerts_Threshold", "[ObservedValue] > [Threshold]");
+                        });
+                });
+
+            modelBuilder.Entity("FleetOps.Domain.Entities.EquipmentReading", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("SubmittedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<double>("Temperature")
+                        .HasColumnType("float");
+
+                    b.Property<double>("Vibration")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId", "RecordedAt", "Id");
+
+                    b.ToTable("EquipmentReadings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EquipmentReadings_Temperature", "[Temperature] >= -100 AND [Temperature] <= 250");
+
+                            t.HasCheckConstraint("CK_EquipmentReadings_Vibration", "[Vibration] >= 0 AND [Vibration] <= 1000");
+                        });
+                });
+
             modelBuilder.Entity("FleetOps.Domain.Entities.MaintenanceRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -462,6 +541,30 @@ namespace FleetOps.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("FleetOps.Domain.Entities.EquipmentAlert", b =>
+                {
+                    b.HasOne("FleetOps.Domain.Entities.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FleetOps.Domain.Entities.EquipmentReading", null)
+                        .WithMany()
+                        .HasForeignKey("ReadingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FleetOps.Domain.Entities.EquipmentReading", b =>
+                {
+                    b.HasOne("FleetOps.Domain.Entities.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FleetOps.Domain.Entities.MaintenanceRecord", b =>

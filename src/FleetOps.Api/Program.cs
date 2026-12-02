@@ -10,8 +10,35 @@ using FleetOps.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 
 using Scalar.AspNetCore;
+using FleetOps.Api.Health;
+using FleetOps.Api.Http;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddJsonConsole(options => { options.IncludeScopes = true; options.TimestampFormat = "O"; });
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddOptions<HealthReadingOptions>().BindConfiguration("HealthReadings")
+    .Validate(o => o.Capacity is >= 1 and <= 10000 && o.RetryCount is >= 0 and <= 5 && o.RequestsPerMinute is >= 1 and <= 1000,
+        "Health reading capacity, retry count, or rate limit is invalid.")
+    .Validate(o => double.IsFinite(o.TemperatureThreshold) && o.TemperatureThreshold is >= -100 and <= 250 &&
+        double.IsFinite(o.VibrationThreshold) && o.VibrationThreshold is >= 0 and <= 1000, "Health thresholds are invalid.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<IHealthReadingQueue, HealthReadingQueue>();
+builder.Services.AddSingleton<HealthWorkerState>();
+builder.Services.AddHostedService<HealthReadingWorker>();
+builder.Services.AddScoped<IHealthReadingStore, EfHealthReadingStore>();
+builder.Services.AddScoped<HealthReadingService>();
+builder.Services.AddHealthChecks().AddCheck<ReadinessCheck>("database-and-worker", tags: ["ready"], timeout: TimeSpan.FromSeconds(5));
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    foreach (var address in builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [])
+        options.KnownProxies.Add(System.Net.IPAddress.Parse(address));
+    foreach (var network in builder.Configuration.GetSection("ReverseProxy:KnownNetworks").Get<string[]>() ?? [])
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+});
 
 builder.Services.AddControllers();
 builder.Services.AddFleetOpsSecurity(builder.Configuration);
@@ -74,6 +101,8 @@ if (args.Contains("--initialize-database"))
     await DevelopmentSeeder.SeedAsync(db);
     return;
 }
+app.UseForwardedHeaders();
+app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -85,24 +114,29 @@ if (app.Environment.IsDevelopment())
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseHsts();
-    app.UseHttpsRedirection();
-    app.Use(async (context, next) =>
+    app.UseWhen(context => context.Request.Path != "/health/live" && context.Request.Path != "/health/ready", secure =>
     {
-        if (!context.Request.IsHttps)
+        secure.UseHsts();
+        secure.UseHttpsRedirection();
+        secure.Use(async (context, next) =>
         {
-            await Results.Problem(statusCode: 400, title: "HTTPS is required.").ExecuteAsync(context);
-            return;
-        }
-        await next(context);
+            if (!context.Request.IsHttps)
+            {
+                await Results.Problem(statusCode: 400, title: "HTTPS is required.").ExecuteAsync(context);
+                return;
+            }
+            await next(context);
+        });
     });
 }
 
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseMiddleware<ValidateSessionMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") }).AllowAnonymous();
 
 app.Run();
 

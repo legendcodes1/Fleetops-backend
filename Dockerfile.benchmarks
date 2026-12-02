@@ -1,0 +1,7 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4
+WORKDIR /workspace
+COPY src ./src
+COPY tests/Shared ./tests/Shared
+COPY tools/FleetOps.Benchmarks ./tools/FleetOps.Benchmarks
+RUN dotnet publish tools/FleetOps.Benchmarks -c Release -o /bench
+ENTRYPOINT ["dotnet", "/bench/FleetOps.Benchmarks.dll"]

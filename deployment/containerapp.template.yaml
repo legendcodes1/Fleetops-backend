@@ -1,0 +1,85 @@
+# Review-only template. Replace every REPLACE_* value before any authorized deployment.
+# Existing environment must already register the Azure Files storage fleetops-keyring.
+name: fleetops-api
+type: Microsoft.App/containerApps
+location: REPLACE_AZURE_REGION
+properties:
+  managedEnvironmentId: REPLACE_EXISTING_ENVIRONMENT_RESOURCE_ID
+  configuration:
+    activeRevisionsMode: Single
+    ingress:
+      external: true
+      allowInsecure: false
+      targetPort: 8080
+      transport: auto
+    registries:
+      - server: REPLACE_REGISTRY_HOST
+        identity: REPLACE_MANAGED_IDENTITY_RESOURCE_ID
+    secrets:
+      - name: fleetops-sql
+        keyVaultUrl: REPLACE_SQL_CONNECTION_KEYVAULT_SECRET_URL
+        identity: REPLACE_MANAGED_IDENTITY_RESOURCE_ID
+  template:
+    containers:
+      - name: api
+        image: REPLACE_REGISTRY_IMAGE_WITH_IMMUTABLE_DIGEST
+        resources:
+          cpu: 0.5
+          memory: 1Gi
+        env:
+          - name: ASPNETCORE_ENVIRONMENT
+            value: Production
+          - name: ConnectionStrings__FleetOps
+            secretRef: fleetops-sql
+          - name: DataProtection__KeysPath
+            value: /keys
+          - name: AllowedHosts
+            value: REPLACE_PUBLIC_HOSTNAME
+          - name: ReverseProxy__KnownNetworks__0
+            value: REPLACE_VERIFIED_INGRESS_SOURCE_CIDR
+        volumeMounts:
+          - volumeName: keyring
+            mountPath: /keys
+        probes:
+          - type: Startup
+            httpGet:
+              path: /health/live
+              port: 8080
+              scheme: HTTP
+              httpHeaders:
+                - name: Host
+                  value: REPLACE_PUBLIC_HOSTNAME
+            periodSeconds: 5
+            failureThreshold: 30
+          - type: Liveness
+            httpGet:
+              path: /health/live
+              port: 8080
+              scheme: HTTP
+              httpHeaders:
+                - name: Host
+                  value: REPLACE_PUBLIC_HOSTNAME
+            periodSeconds: 30
+            failureThreshold: 3
+          - type: Readiness
+            httpGet:
+              path: /health/ready
+              port: 8080
+              scheme: HTTP
+              httpHeaders:
+                - name: Host
+                  value: REPLACE_PUBLIC_HOSTNAME
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+    volumes:
+      - name: keyring
+        storageType: AzureFile
+        storageName: fleetops-keyring
+    scale:
+      minReplicas: 1
+      maxReplicas: 1
+identity:
+  type: UserAssigned
+  userAssignedIdentities:
+    REPLACE_MANAGED_IDENTITY_RESOURCE_ID: {}

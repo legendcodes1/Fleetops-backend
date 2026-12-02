@@ -15,6 +15,8 @@ public sealed class FleetOpsDbContext(DbContextOptions<FleetOpsDbContext> option
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
     public DbSet<MaintenanceRecord> MaintenanceRecords => Set<MaintenanceRecord>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<EquipmentReading> EquipmentReadings => Set<EquipmentReading>();
+    public DbSet<EquipmentAlert> EquipmentAlerts => Set<EquipmentAlert>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -24,6 +26,30 @@ public sealed class FleetOpsDbContext(DbContextOptions<FleetOpsDbContext> option
         model.Entity<FleetOpsUser>().HasIndex(u => u.TechnicianId).IsUnique().HasFilter("[TechnicianId] IS NOT NULL");
         model.Entity<FleetOpsUser>().HasIndex(u => u.NormalizedEmail).IsUnique().HasFilter("[NormalizedEmail] IS NOT NULL");
         model.UseCollation("Latin1_General_100_CI_AS_SC");
+        var reading = model.Entity<EquipmentReading>();
+        reading.HasKey(x => x.Id);
+        reading.Property(x => x.Id).ValueGeneratedNever();
+        reading.Property(x => x.SubmittedBy).HasMaxLength(200).IsRequired();
+        reading.HasOne<Asset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+        reading.HasIndex(x => new { x.AssetId, x.RecordedAt, x.Id });
+        reading.ToTable("EquipmentReadings", t =>
+        {
+            t.HasCheckConstraint("CK_EquipmentReadings_Temperature", "[Temperature] >= -100 AND [Temperature] <= 250");
+            t.HasCheckConstraint("CK_EquipmentReadings_Vibration", "[Vibration] >= 0 AND [Vibration] <= 1000");
+        });
+        var alert = model.Entity<EquipmentAlert>();
+        alert.HasKey(x => x.Id);
+        alert.Property(x => x.Id).ValueGeneratedNever();
+        alert.HasOne<EquipmentReading>().WithMany().HasForeignKey(x => x.ReadingId).OnDelete(DeleteBehavior.Restrict);
+        alert.HasOne<Asset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Restrict);
+        alert.HasIndex(x => new { x.ReadingId, x.Metric }).IsUnique();
+        alert.HasIndex(x => new { x.AssetId, x.RecordedAt, x.Id }).IsDescending(false, true, false);
+        alert.HasIndex(x => new { x.RecordedAt, x.Id }).IsDescending(true, false);
+        alert.ToTable("EquipmentAlerts", t =>
+        {
+            t.HasCheckConstraint("CK_EquipmentAlerts_Metric", "[Metric] IN (0,1)");
+            t.HasCheckConstraint("CK_EquipmentAlerts_Threshold", "[ObservedValue] > [Threshold]");
+        });
         var asset = model.Entity<Asset>();
         asset.ToTable("Assets", table =>
         {
@@ -107,7 +133,7 @@ public sealed class FleetOpsDbContext(DbContextOptions<FleetOpsDbContext> option
     {
         ChangeTracker.DetectChanges();
         var entries = ChangeTracker.Entries()
-            .Where(e => e.Entity is Asset or Technician or WorkOrder or MaintenanceRecord
+            .Where(e => e.Entity is Asset or Technician or WorkOrder or MaintenanceRecord or EquipmentReading or EquipmentAlert
                 && e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .ToArray();
         var logs = new List<AuditLog>();

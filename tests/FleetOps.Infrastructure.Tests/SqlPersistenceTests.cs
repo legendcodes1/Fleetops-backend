@@ -11,7 +11,7 @@ using FleetOps.Application.Security;
 
 namespace FleetOps.Infrastructure.Tests;
 
-public sealed class SqlPersistenceTests(SqlServerFixture fixture) : IClassFixture<SqlServerFixture>, IAsyncLifetime
+public sealed partial class SqlPersistenceTests(SqlServerFixture fixture) : IClassFixture<SqlServerFixture>, IAsyncLifetime
 {
     private SqlTestDatabase database = null!;
     private FleetOpsDbContext Context() => database.CreateContext();

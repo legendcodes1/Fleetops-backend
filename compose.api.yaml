@@ -1,0 +1,23 @@
+# Optional runtime overlay. Existing Phase 4 API on port 5252 is left alone.
+services:
+  api:
+    profiles: [api]
+    image: fleetops-api:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__FleetOps: ${FLEETOPS_CONTAINER_CONNECTION:?Set FLEETOPS_CONTAINER_CONNECTION for SQL host sqlserver,1433}
+      DataProtection__KeysPath: /keys
+    ports:
+      - "127.0.0.1:5253:8080"
+    volumes:
+      - fleetops-api-keys:/keys
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 30s
+volumes:
+  fleetops-api-keys:

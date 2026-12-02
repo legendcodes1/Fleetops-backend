@@ -1,5 +1,5 @@
 param(
-    [string]$Image = 'fleetops-verify:phase5',
+    [string]$Image = 'fleetops-verify:phase8',
     [switch]$Coverage,
     [switch]$SkipBuild
 )

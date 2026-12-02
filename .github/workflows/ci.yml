@@ -1,0 +1,42 @@
+name: Backend CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: backend-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ConnectionStrings__FleetOps: Server=127.0.0.1;Database=FleetOps_DesignOnly;Integrated Security=True;TrustServerCertificate=True
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore
+        run: dotnet restore FleetOps.slnx && dotnet tool restore
+      - name: Build
+        run: dotnet build FleetOps.slnx -c Release --no-restore -m:1 -p:UseSharedCompilation=false
+      - name: Build benchmark tool
+        run: dotnet build tools/FleetOps.Benchmarks -c Release -p:UseSharedCompilation=false
+      - name: Test with disposable SQL Server containers
+        run: dotnet test FleetOps.slnx -c Release --no-build --no-restore -m:1 --settings tests.runsettings --collect:"XPlat Code Coverage" --logger trx --results-directory artifacts/test-results
+      - name: Verify migration snapshot and generate reviewable SQL
+        run: |
+          dotnet ef migrations has-pending-model-changes --project src/FleetOps.Infrastructure --startup-project src/FleetOps.Api --configuration Release --no-build
+          mkdir -p artifacts/migrations
+          dotnet ef migrations script --idempotent --project src/FleetOps.Infrastructure --startup-project src/FleetOps.Api --configuration Release --no-build --output artifacts/migrations/FleetOps.sql
+      - name: Build runtime image (no push or deployment)
+        run: docker build -t fleetops-api:ci .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-verification
+          path: artifacts/
+          retention-days: 14

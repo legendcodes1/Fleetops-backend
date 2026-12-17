@@ -21,4 +21,14 @@
     <ProjectReference Include="..\FleetOps.Infrastructure\FleetOps.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Production configuration and key material are provisioned outside the package. -->
+    <Content Update="appsettings*.json" CopyToPublishDirectory="Never" />
+    <Content Update="appsettings.json" CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="**/*.pfx;**/*.p12;**/*.pem;**/*.key;**/*.cer;**/*.crt;**/key-*.xml;**/.env;**/.env.*" CopyToPublishDirectory="Never" />
+    <None Update="**/*.pfx;**/*.p12;**/*.pem;**/*.key;**/*.cer;**/*.crt;**/key-*.xml;**/.env;**/.env.*" CopyToPublishDirectory="Never" />
+    <Content Update="**/.aws/**;**/.codex/**;**/.agents/**" CopyToPublishDirectory="Never" />
+    <None Update="**/.aws/**;**/.codex/**;**/.agents/**" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>

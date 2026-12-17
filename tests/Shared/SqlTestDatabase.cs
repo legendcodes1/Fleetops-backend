@@ -26,6 +26,7 @@ internal sealed class SqlTestDatabase : IAsyncDisposable
 
     public static async Task<SqlTestDatabase> CreateAsync(string containerConnection)
     {
+        await WaitForPublishedPortAsync(containerConnection);
         var database = new SqlTestDatabase(containerConnection);
         try
         {
@@ -41,6 +42,27 @@ internal sealed class SqlTestDatabase : IAsyncDisposable
     }
 
     public FleetOpsDbContext CreateContext() => new(Options);
+
+    private static async Task WaitForPublishedPortAsync(string containerConnection)
+    {
+        // Testcontainers checks SQL inside the container; Docker Desktop's published
+        // host port can become available slightly later. Probe read-only before DDL.
+        var probe = new SqlConnectionStringBuilder(containerConnection)
+        { InitialCatalog = "master", ConnectTimeout = 2, ConnectRetryCount = 0, Pooling = false };
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await using var connection = new SqlConnection(probe.ConnectionString);
+                await connection.OpenAsync();
+                return;
+            }
+            catch (SqlException error) when (attempt < 9 && error.Number is -2 or 0 or 53 or 258)
+            {
+                await Task.Delay(250);
+            }
+        }
+    }
 
     internal static void RequireOwnedDatabase(string name)
     {

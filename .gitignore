@@ -13,6 +13,18 @@ artifacts/
 .env.*
 !.env.example
 **/DataProtection-Keys/
+**/key-*.xml
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
+.aws/
+.codex/
+.agents/
+appsettings.Production.json
+appsettings.*.local.json
 
 # Local database files
 *.db

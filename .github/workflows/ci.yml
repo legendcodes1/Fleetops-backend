@@ -10,23 +10,35 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     env:
       ConnectionStrings__FleetOps: Server=127.0.0.1;Database=FleetOps_DesignOnly;Integrated Security=True;TrustServerCertificate=True
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
-      - name: Restore
-        run: dotnet restore FleetOps.slnx && dotnet tool restore
+      - name: Check repository safety
+        shell: pwsh
+        run: ./scripts/Test-RepositorySafety.ps1
+      - name: Audit direct and transitive NuGet dependencies (fail on high/critical)
+        shell: pwsh
+        run: ./scripts/Audit-Dependencies.ps1
+      - name: Restore local EF tool
+        run: dotnet tool restore
       - name: Build
         run: dotnet build FleetOps.slnx -c Release --no-restore -m:1 -p:UseSharedCompilation=false
       - name: Build benchmark tool
-        run: dotnet build tools/FleetOps.Benchmarks -c Release -p:UseSharedCompilation=false
+        run: dotnet build tools/FleetOps.Benchmarks -c Release --no-restore -p:UseSharedCompilation=false
       - name: Test with disposable SQL Server containers
-        run: dotnet test FleetOps.slnx -c Release --no-build --no-restore -m:1 --settings tests.runsettings --collect:"XPlat Code Coverage" --logger trx --results-directory artifacts/test-results
+        env:
+          VSTEST_ARTIFACTS_DIRECTORY: ${{ runner.temp }}/fleetops-vstest
+        run: |
+          install -d -m 700 "$VSTEST_ARTIFACTS_DIRECTORY"
+          dotnet test FleetOps.slnx -c Release --no-build --no-restore -m:1 --settings tests.runsettings --collect:"XPlat Code Coverage" --logger trx --results-directory artifacts/test-results
       - name: Verify migration snapshot and generate reviewable SQL
         run: |
           dotnet ef migrations has-pending-model-changes --project src/FleetOps.Infrastructure --startup-project src/FleetOps.Api --configuration Release --no-build
@@ -34,9 +46,33 @@ jobs:
           dotnet ef migrations script --idempotent --project src/FleetOps.Infrastructure --startup-project src/FleetOps.Api --configuration Release --no-build --output artifacts/migrations/FleetOps.sql
       - name: Build runtime image (no push or deployment)
         run: docker build -t fleetops-api:ci .
-      - uses: actions/upload-artifact@v4
+      - name: Publish and validate systemd/Kestrel deployment package
+        shell: pwsh
+        run: ./scripts/Publish-DeploymentPackage.ps1
+      - name: Verify release content rejection cases
+        shell: pwsh
+        run: ./tests/scripts/ReleaseSafety.Tests.ps1
+      - name: Upload verification evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: backend-verification
-          path: artifacts/
+          name: backend-verification-${{ github.run_attempt }}
+          path: |
+            artifacts/test-results/**/*.trx
+            artifacts/test-results/**/coverage.cobertura.xml
+            artifacts/migrations/FleetOps.sql
+            artifacts/security/*.json
+          if-no-files-found: warn
+          include-hidden-files: false
+          retention-days: 14
+      - name: Upload verified Linux release package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success()
+        with:
+          name: fleetops-api-linux-x64-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            artifacts/release/fleetops-api-linux-x64.tar.gz
+            artifacts/release/fleetops-api-linux-x64.tar.gz.sha256
+          if-no-files-found: error
+          include-hidden-files: false
           retention-days: 14

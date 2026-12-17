@@ -235,3 +235,7 @@ Future work: durable delivery and failure/status tracking; explicit retention; e
 - [Implementation learning path](docs/learning/README.md): concept-by-concept code walks, TypeScript comparisons, recall questions, challenges and review protocol.
 - [First lesson](docs/learning/lesson-01-assets-and-contracts.md): trace and recreate a real use case, then submit your attempt for review.
 - [Phase 9–10 delivery notes](docs/phases-9-10.md): files, checks, decisions and remaining interactive work.
+
+Existing local administrator password recovery: see [secure Development-only CLI](docs/local-administrator-recovery.md). Bootstrap never overwrites an existing administrator.
+
+CI security gates, exact regression results, and Linux artifacts for the existing EC2 systemd/Kestrel service: see [CI security and release handoff](docs/ci-security-release.md). The workflow builds artifacts without deploying or applying migrations.

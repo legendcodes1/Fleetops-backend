@@ -16,6 +16,11 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
+if (args.Contains("--recover-local-admin"))
+{
+    Environment.ExitCode = await FleetOps.Api.LocalAdministratorRecoveryCommand.RunAsync(builder, args);
+    return;
+}
 builder.Logging.AddJsonConsole(options => { options.IncludeScopes = true; options.TimestampFormat = "O"; });
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOptions<HealthReadingOptions>().BindConfiguration("HealthReadings")

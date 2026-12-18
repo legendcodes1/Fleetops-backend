@@ -14,6 +14,11 @@ try {
     }
     foreach ($path in $paths) {
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        if ($path -match '(?i)(?:^|/)(?:\.terraform|\.terraform\.d|terraform\.tfstate\.d)(?:/|$)|\.tfstate(?:\..*)?$|\.tfvars(?:\.json)?$|\.tfplan(?:\..*)?$|\.plan(?:\.json)?$|(?:^|/)(?:tfplan(?:\..*)?|plan\.out|plan\.json|credentials\.tfrc\.json|terraform\.rc|\.terraformrc|backend(?:\.[^/]+)?\.hcl)$|^infrastructure/terraform/(?:private|plans|state)/') {
+            Write-Output "Disallowed Terraform state/inventory/plan file: $path"
+            $failures++
+            continue
+        }
         if ($path -match '(?i)(?:^|/)(?:\.aws|\.codex|\.agents|DataProtection-Keys)(?:/|$)|(?:^|/)\.env(?:\..*)?$|\.(?:pfx|p12|pem|key|cer|crt)$|(?:^|/)key-[^/]+\.xml$|(?:^|/)appsettings\.Production\.json$') {
             if ($path -ne '.env.example') { Write-Output "Disallowed repository file: $path"; $failures++; continue }
         }

@@ -1,0 +1,19 @@
+# INCOMPLETE INVENTORY TEMPLATE. Not loaded by Terraform and intentionally not runnable.
+# Copy to inventory.tfvars (ignored), then replace every null with actual console values
+# using the exact nested object types in variables.tf. Do not guess values or set
+# unknown collections to empty. Do not add passwords, connection strings or private keys.
+region           = "us-east-2"
+account_id       = null
+environment      = null
+vpc              = null
+subnets          = null
+internet_gateway = null # null only after confirming there is no IGW
+route_tables     = null
+security_groups  = null
+ec2              = null
+iam              = null
+db_subnet_group  = null
+rds              = null
+log_groups       = null
+sns              = null
+alarms           = null

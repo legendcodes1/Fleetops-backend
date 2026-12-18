@@ -9,6 +9,32 @@ concurrency:
   group: backend-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  terraform:
+    name: Terraform format and validate (no AWS access)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: infrastructure/terraform
+    env:
+      TF_IN_AUTOMATION: 'true'
+      AWS_EC2_METADATA_DISABLED: 'true'
+      AWS_SHARED_CREDENTIALS_FILE: /dev/null
+      AWS_CONFIG_FILE: /dev/null
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: '1.17.3'
+          terraform_wrapper: false
+      - name: Terraform format
+        run: terraform fmt -check -recursive
+      - name: Terraform initialize without backend
+        run: terraform init -backend=false -input=false -lockfile=readonly
+      - name: Terraform validate
+        run: terraform validate -no-color
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -52,6 +78,13 @@ jobs:
       - name: Verify release content rejection cases
         shell: pwsh
         run: ./tests/scripts/ReleaseSafety.Tests.ps1
+      - name: Verify SSH deployment orchestration
+        shell: pwsh
+        run: ./tests/scripts/Deployment.Tests.ps1
+      - name: Verify Linux deployment and rollback
+        run: |
+          docker build -f tests/deployment/Dockerfile -t fleetops-deployment-tests .
+          docker run --rm --network none --mount "type=bind,source=$GITHUB_WORKSPACE/artifacts/release,target=/published,readonly" fleetops-deployment-tests
       - name: Upload verification evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -71,8 +104,10 @@ jobs:
         with:
           name: fleetops-api-linux-x64-${{ github.sha }}-${{ github.run_attempt }}
           path: |
-            artifacts/release/fleetops-api-linux-x64.tar.gz
-            artifacts/release/fleetops-api-linux-x64.tar.gz.sha256
+            artifacts/release/fleetops-api-linux-x64-*.tar.gz
+            artifacts/release/fleetops-api-linux-x64-*.tar.gz.sha256
+            artifacts/release/release-manifest.json
           if-no-files-found: error
+          archive: true
           include-hidden-files: false
           retention-days: 14

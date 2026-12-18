@@ -1,5 +1,10 @@
 # CI security review and Linux release artifacts
 
+Current deployment tooling: see the [December 18 SSH deployment handoff](ssh-deployment.md).
+Archives now include the commit SHA in their filename and a separate release
+manifest. The deployment root is `/opt/fleetops-hardened`; the dated review below
+retains its original verification evidence and earlier packaging examples.
+
 Review date: **2026-12-16, America/Chicago**. Scope: all pending tracked/untracked
 changes and `.github/workflows/ci.yml`. Nothing was staged, committed, pushed, or
 deployed. No AWS resources or production databases were accessed. The supplied

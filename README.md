@@ -239,3 +239,7 @@ Future work: durable delivery and failure/status tracking; explicit retention; e
 Existing local administrator password recovery: see [secure Development-only CLI](docs/local-administrator-recovery.md). Bootstrap never overwrites an existing administrator.
 
 CI security gates, exact regression results, and Linux artifacts for the existing EC2 systemd/Kestrel service: see [CI security and release handoff](docs/ci-security-release.md). The workflow builds artifacts without deploying or applying migrations.
+
+Manual verified-artifact SSH/SCP deployment for `/opt/fleetops-hardened`, including first-use prerequisites, health checks and application rollback: see [SSH deployment handoff](docs/ssh-deployment.md). OIDC/SSM and automatic database migrations are not used.
+
+Import-first AWS infrastructure definitions, required console inventory and credential-free Terraform validation: see [Terraform adoption guide](infrastructure/terraform/README.md). No infrastructure has been imported or changed.

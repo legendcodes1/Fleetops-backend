@@ -6,8 +6,8 @@ namespace FleetOps.Testing;
 
 internal static class SqlTestDefaults
 {
-    // Resolved from the SQL Server 2022 image verified for this test suite.
-    public const string Image = "mcr.microsoft.com/mssql/server:2022-latest@sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f";
+    // Official MCR SQL Server 2022, linux/amd64; kept in sync with compose.yaml by preflight.
+    public const string Image = "mcr.microsoft.com/mssql/server:2022-latest@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff";
 }
 
 internal sealed class SqlTestDatabase : IAsyncDisposable

@@ -5,6 +5,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
+& (Join-Path $PSScriptRoot 'Test-SqlServerImage.ps1')
 if (-not $SkipBuild) {
     docker build -f (Join-Path $repositoryRoot 'Dockerfile.verify') -t $Image $repositoryRoot
     if ($LASTEXITCODE -ne 0) { throw 'Verification image build failed.' }

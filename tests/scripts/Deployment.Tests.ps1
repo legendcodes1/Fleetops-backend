@@ -89,7 +89,16 @@ Assert-True ($script:calls.Count -eq 3) 'Activation continued after failed SCP.'
 Assert-Refused { Send-VerifiedRelease $manifest $fixtures $nonce $sha '123' '1' 'host;unsafe' 'ubuntu' 22 $key $known 'api.example' }
 Set-Item function:Invoke-DeploymentNative $originalNative
 function Failing-Native { $global:LASTEXITCODE=1 }
-Assert-Refused { Invoke-DeploymentNative Failing-Native @() }
+# The mock changes process-wide state; the Actions pwsh trailer propagates it.
+$savedNativeExitCode = Get-Variable LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue
+$savedNativeExitValue = if ($null -ne $savedNativeExitCode) { $savedNativeExitCode.Value } else { $null }
+try { Assert-Refused { Invoke-DeploymentNative Failing-Native @() } }
+finally {
+    if ($null -ne $savedNativeExitCode) { $global:LASTEXITCODE = $savedNativeExitValue }
+    else { Remove-Variable LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue }
+}
 & (Join-Path $root 'scripts/Deploy-FleetOps.ps1') -Repository owner/repo -RunId 123 -RunAttempt 1 -CommitSha $sha -DownloadOnly -WhatIf
 $script:checks++
 Write-Output "Deployment PowerShell checks passed: $script:checks (no GitHub/SSH/SCP calls made)."
+# Reached only after every assertion succeeds; terminating failures exit nonzero.
+exit 0

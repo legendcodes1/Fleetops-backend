@@ -85,6 +85,9 @@ jobs:
       - name: Verify SSH deployment orchestration
         shell: pwsh
         run: ./tests/scripts/Deployment.Tests.ps1
+      - name: Verify PowerShell test runner exit codes
+        shell: pwsh
+        run: ./tests/scripts/PowerShellExit.Tests.ps1
       - name: Verify Linux deployment and rollback
         run: |
           docker build -f tests/deployment/Dockerfile -t fleetops-deployment-tests .
